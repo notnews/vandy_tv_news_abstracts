@@ -95,11 +95,16 @@ class BroadcastsSpider(scrapy.Spider):
     def parse_segments(self, response):
         """Flush each segment before yielding it; stop at the exact requested limit."""
         try:
-            rows = parse_api_segments(response.json())
+            payload = response.json()
+            rows = parse_api_segments(payload)
+            program = str(payload["data"][0]["broadcast_id"])
         except (ValueError, KeyError):
             self.failed = True
             raise
-        self.save_raw(rows[0]["program_id"], response)
+        self.save_raw(program, response)
+        if not rows:
+            self.logger.info("No identified segments for broadcast %s", program)
+            return
         self.out.parent.mkdir(parents=True, exist_ok=True)
         with self.out.open("a", encoding="utf-8") as handle:
             for row in rows:

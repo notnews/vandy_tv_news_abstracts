@@ -51,6 +51,8 @@ The current endpoint is discovered from the site's published application bundle.
 
 The historical implementation is preserved at [32ff6b13d9ae43434f9bb707b43f360c0d6523a2](https://github.com/notnews/vandy_tv_news_abstracts/tree/32ff6b13d9ae43434f9bb707b43f360c0d6523a2). New fetches write checkpoints under `data/`; reruns skip successful records and retry failures. Pure parsers read saved responses without accessing the network. Fixture provenance is in [tests/fixtures/SOURCES.md](tests/fixtures/SOURCES.md).
 
+A broadcast can have no identified segments. Its response stays in `raw/<program_id>.json` and the spider logs its ID. Rows with null or blank segment IDs do not enter the checkpoint or count toward the limit. Earlier runs could write a literal `"None"` as a segment ID. Check existing JSONL against the raw responses before resuming or converting it. Resuming preserves complete rows.
+
 An interrupted, unterminated final JSONL record is removed before resuming; complete records are preserved. A valid final record missing only its newline is retained. Malformed complete lines remain errors.
 
 ## Usage

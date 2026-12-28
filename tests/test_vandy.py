@@ -77,3 +77,38 @@ def test_spider_resume(tmp_path):
     assert "abc" in spider.seen
     with pytest.raises(ValueError, match="start"):
         BroadcastsSpider(start="2025-06", end="2025-05")
+
+
+def test_program_only_responses_survive_resume_without_using_limit(tmp_path):
+    from scrapy.http import TextResponse
+
+    out = tmp_path / "records.jsonl"
+    options = {"start": "2025-05", "end": "2025-05", "out": out, "limit": 1}
+    spider = BroadcastsSpider(**options)
+    for program in ("special", "preempted"):
+        body = json.dumps(
+            {"data": [{"broadcast_id": program, "segment_id": None}]}
+        ).encode()
+        response = TextResponse("https://example.org/" + program, body=body)
+        assert list(spider.parse_segments(response)) == []
+        assert (tmp_path / "raw" / f"{program}.json").read_bytes() == body
+    assert not spider.seen
+    assert spider.written == 0
+
+    detail = TextResponse(
+        "https://example.org/news", body=(FIXTURES / "segments.json").read_bytes()
+    )
+    first = list(spider.parse_segments(detail))
+    resumed = BroadcastsSpider(**options)
+    second = list(resumed.parse_segments(detail))
+    expected = parsers.parse_api_segments(detail.json())[:2]
+    assert first + second == expected
+    assert list(map(json.loads, out.read_text().splitlines())) == expected
+
+
+def test_mixed_response_keeps_only_identified_segments():
+    payload = json.loads((FIXTURES / "segments.json").read_text())
+    expected = parsers.parse_api_segments(payload)
+    for missing in (None, "", "  "):
+        payload["data"].insert(0, {"broadcast_id": "example", "segment_id": missing})
+    assert parsers.parse_api_segments(payload) == expected

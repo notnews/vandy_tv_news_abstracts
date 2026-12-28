@@ -130,10 +130,13 @@ def parse_api_segments(payload: dict) -> list[dict]:
         raise ValueError("missing API segments")
     rows = []
     for item in payload["data"]:
-        segment = str(item["segment_id"])
+        # A detail response can describe a broadcast with no cataloged segments.
+        segment = item["segment_id"]
+        if segment is None or not str(segment).strip():
+            continue
         rows.append(
             {
-                "segment_id": segment,
+                "segment_id": str(segment),
                 "program_id": str(item["broadcast_id"]),
                 "broadcast_id": str(item["legacy_segment_id"])
                 if item.get("legacy_segment_id")
